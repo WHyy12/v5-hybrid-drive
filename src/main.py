@@ -30,7 +30,7 @@ class HybridDrive:
         self.right_drive_motors.spin(direction, velocity, units)
 
     def drive_for(self, direction, distance, units, velocity, units_v, wait):
-        revolutions = distance / wheel_track
+        revolutions = distance / self.wheel_travel
 
         self.left_drive_motors.spin_for(direction, revolutions, TURNS, velocity, units_v, wait)
         self.right_drive_motors.spin_for(direction, revolutions, TURNS, velocity, units_v, wait)
@@ -70,8 +70,12 @@ right_motor_a = Motor(Ports.PORT4, GearSetting.RATIO_18_1, True)
 right_motor_b = Motor(Ports.PORT5, GearSetting.RATIO_18_1, True)
 left_steer_motor = Motor(Ports.PORT6, GearSetting.RATIO_18_1, False)
 right_steer_motor = Motor(Ports.PORT7, GearSetting.RATIO_18_1, True)
+left_drive_motors = MotorGroup(left_motor_a, left_motor_b)
+right_drive_motors = MotorGroup(right_motor_a, right_motor_b)
+left_steer_motors = MotorGroup(left_steer_motor)
+right_steer_motors = MotorGroup(right_steer_motor)  
 inertial = Inertial(Ports.PORT1)
-hybrid_drive = HybridDrive(left_drive_smart, right_drive_smart, inertial, 219.44, 320, 40, MM, 1)
+hybrid_drive = HybridDrive(left_drive_motors, right_drive_motors, left_steer_motors, right_steer_motors, inertial, 219.44, 320, 40, MM)
 
 
 wait(30, MSEC)
@@ -106,8 +110,8 @@ def main():
     brain.screen.print("Calibrating")
     brain.screen.next_row()
     brain.screen.print("Inertial")
-    intertial.calibrate()
-    while intertial.is_calibrating():
+    inertial.calibrate()
+    while inertial.is_calibrating():
         sleep(25, MSEC)
     brain.screen.clear_screen()
     brain.screen.set_cursor(1, 1)
