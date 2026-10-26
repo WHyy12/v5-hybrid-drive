@@ -1,0 +1,117 @@
+# ---------------------------------------------------------------------------- #
+#                                                                              #
+# 	Module:       main.py                                                      #
+# 	Author:       Daniel Barrios                                               #
+# 	Created:      10/7/2026, 3:26:40 PM                                        #
+# 	Description:  V5 project                                                   #
+#                                                                              #
+# ---------------------------------------------------------------------------- #
+
+
+from vex import *
+import urandom
+import math
+
+
+class HybridDrive:
+    def __init__(self, left_drive_motors: MotorGroup, right_drive_motors: MotorGroup, left_steer_motors: MotorGroup, right_steer_motors: MotorGroup, sensor: Inertial, wheel_travel: vexnumber, track_width: vexnumber, wheel_base: vexnumber, units: vexEnum):
+        self.left_drive_motors = left_drive_motors
+        self.right_drive_motors = right_drive_motors
+        self.left_steer_motors = left_steer_motors
+        self.right_steer_motors = right_steer_motors
+        self.sensor = sensor
+        self.wheel_travel = wheel_travel
+        self.track_width = track_width
+        self.wheel_base = wheel_base
+        self.units = units
+
+    def drive(self, direction, velocity, units) -> None:
+        self.left_drive_motors.spin(direction, velocity, units)
+        self.right_drive_motors.spin(direction, velocity, units)
+
+    def drive_for(self, direction, distance, units, velocity, units_v, wait):
+        revolutions = distance / wheel_track
+
+        self.left_drive_motors.spin_for(direction, revolutions, TURNS, velocity, units_v, wait)
+        self.right_drive_motors.spin_for(direction, revolutions, TURNS, velocity, units_v, wait)
+
+    def turn(self, direction, velocity, units) -> None:
+        if direction == LEFT:
+            direction = FORWARD
+        elif direction == RIGHT:
+            direction = REVERSE
+        
+        self.left_steer_motors.spin(direction, velocity, units)
+        self.right_steer_motors.spin(direction, velocity, units)
+
+    def turn_for(self, direction, angle, units, velocity, units_v, wait) -> None:
+        if direction == FORWARD:
+            direction = LEFT
+        elif direction == REVERSE:
+            direction = RIGHT
+        
+        self.left_steer_motors.spin_for(direction, angle, units, velocity, units_v, wait)
+        self.right_steer_motors.spin_for(direction, angle, units, velocity, units_v, wait)
+
+    def stop(self) -> None:
+        self.left_drive_motors.stop()
+        self.right_drive_motors.stop()
+        self.left_steer_motors.stop()
+        self.right_steer_motors.stop()
+
+
+brain=Brain()
+
+
+controller = Controller(PRIMARY)
+left_motor_a = Motor(Ports.PORT2, GearSetting.RATIO_18_1, False)
+left_motor_b = Motor(Ports.PORT3, GearSetting.RATIO_18_1, False)
+right_motor_a = Motor(Ports.PORT4, GearSetting.RATIO_18_1, True)
+right_motor_b = Motor(Ports.PORT5, GearSetting.RATIO_18_1, True)
+left_steer_motor = Motor(Ports.PORT6, GearSetting.RATIO_18_1, False)
+right_steer_motor = Motor(Ports.PORT7, GearSetting.RATIO_18_1, True)
+inertial = Inertial(Ports.PORT1)
+hybrid_drive = HybridDrive(left_drive_smart, right_drive_smart, inertial, 219.44, 320, 40, MM, 1)
+
+
+wait(30, MSEC)
+
+
+# Make random actually random
+def initializeRandomSeed():
+    wait(100, MSEC)
+    random = brain.battery.voltage(MV) + brain.battery.current(CurrentUnits.AMP) * 100 + brain.timer.system_high_res()
+    urandom.seed(int(random))
+      
+
+# Set random seed 
+initializeRandomSeed()
+
+
+def play_vexcode_sound(sound_name):
+    # Helper to make playing sounds from the V5 in VEXcode easier and
+    # keeps the code cleaner by making it clear what is happening.
+    print("VEXPlaySound:" + sound_name)
+    wait(5, MSEC)
+
+
+def main():
+    # Add a small delay to make sure we don't print in the middle of the REPL header
+    wait(200, MSEC)
+    # Clear the console to make sure we don't have the REPL in the console
+    print("\033[2J")
+
+    # Calibrate Drivetrain
+    sleep(200, MSEC)
+    brain.screen.print("Calibrating")
+    brain.screen.next_row()
+    brain.screen.print("Inertial")
+    intertial.calibrate()
+    while intertial.is_calibrating():
+        sleep(25, MSEC)
+    brain.screen.clear_screen()
+    brain.screen.set_cursor(1, 1)
+
+
+if __name__== "__main__":
+    main()
