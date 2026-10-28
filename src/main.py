@@ -29,7 +29,8 @@ class HybridDrive:
         self.left_drive_motors.spin(direction, velocity, units)
         self.right_drive_motors.spin(direction, velocity, units)
 
-    def drive_for(self, direction, distance, units, velocity, units_v, wait):
+    # Note: Units parameter is unused, add unit conversion later
+    def drive_for(self, direction, distance, units, velocity, units_v, wait) -> None:
         revolutions = distance / self.wheel_travel
 
         self.left_drive_motors.spin_for(direction, revolutions, TURNS, velocity, units_v, wait)
@@ -53,11 +54,41 @@ class HybridDrive:
         self.left_steer_motors.spin_for(direction, angle, units, velocity, units_v, wait)
         self.right_steer_motors.spin_for(direction, angle, units, velocity, units_v, wait)
 
+    # Note: Units parameter is unused, add unit conversion later
+    def turn_to_position(self, rotation, units, velocity, units_v, wait) -> None:
+        # Get the angle rotation of the wheels
+        left_current_angle = left_steer_motors.position() % 360
+        right_current_angle = right_steer_motors.position() % 360
+
+        # Calculate raw difference to target
+        left_error = rotation - left_current_angle
+        right_error = rotation - right_current_angle
+
+        left_error = (left_error + 180) % 360 - 180
+        right_error = (right_error  + 180) % 360 - 180
+
+        left_steer_motors.spin_to_position(left_steer_motors.position() + left_steer_motors, velocity, units_v, wait)
+        right_steer_motors.spin_to_position(right_steer_motors.position() + right_error, velocity, units_v, wait)
+
     def stop(self) -> None:
         self.left_drive_motors.stop()
         self.right_drive_motors.stop()
         self.left_steer_motors.stop()
         self.right_steer_motors.stop()
+
+class Vector2D:
+    def __init__(self, x: float, y: float):
+        self.x = x
+        self.y = y
+
+    def magnitude(self) -> float:
+        return math.sqrt(self.x ** 2 + self.y ** 2)
+
+    def normalize(self):
+        mag = self.magnitude()
+        if mag == 0:
+            return Vector2D(0, 0)
+        return Vector2D(self.x / mag, self.y / mag)
 
 
 brain=Brain()
@@ -115,6 +146,25 @@ def main():
         sleep(25, MSEC)
     brain.screen.clear_screen()
     brain.screen.set_cursor(1, 1)
+
+    while True:
+        # Get the joystick values
+        left_joystick_x = controller.axis3.position()
+        left_joystick_y = controller.axis4.position()
+        right_joystick_x = controller.axis1.position()
+
+        # Create a vector from the left joystick values
+        left_vector = Vector2D(left_joystick_x, left_joystick_y)
+
+        # Normalize the vector to get the direction
+        direction_vector = left_vector.normalize()
+
+        # Calculate the magnitude of the left joystick input
+        magnitude = left_vector.magnitude()
+
+        # Drive the robot based on the joystick input
+        hybrid_drive.drive(FORWARD, magnitude, PERCENT)
+        hybrid_drive.turn(FORWARD, right_joystick_x, PERCENT)
 
 
 if __name__== "__main__":
