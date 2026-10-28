@@ -67,14 +67,25 @@ class HybridDrive:
         left_error = (left_error + 180) % 360 - 180
         right_error = (right_error  + 180) % 360 - 180
 
-        left_steer_motors.spin_to_position(left_steer_motors.position() + left_steer_motors, velocity, units_v, wait)
+        left_steer_motors.spin_to_position(left_steer_motors.position() + left_error, velocity, units_v, wait)
         right_steer_motors.spin_to_position(right_steer_motors.position() + right_error, velocity, units_v, wait)
+
+    # Note: Implement heading control through Ackermann steering geometry. This will require some math to calculate the correct wheel angles based on the desired heading and the current position of the robot.
+    def turn_heading(self, heading, velocity, units) -> None:
+        ...
+
+    def turn_heading_for(self, heading, angle, units, velocity, units_v, wait) -> None:
+        ...
+
+    def turn_heading_to_position(self, heading, rotation, units, velocity, units_v, wait) -> None:
+        ...
 
     def stop(self) -> None:
         self.left_drive_motors.stop()
         self.right_drive_motors.stop()
         self.left_steer_motors.stop()
         self.right_steer_motors.stop()
+
 
 class Vector2D:
     def __init__(self, x: float, y: float):
@@ -90,10 +101,13 @@ class Vector2D:
             return Vector2D(0, 0)
         return Vector2D(self.x / mag, self.y / mag)
 
+    def get_angle(self) -> float:
+        return math.degrees(math.atan2(self.y, self.x))
+
 
 brain=Brain()
 
-
+# TODO: Change port numbers to match actual robot configuration
 controller = Controller(PRIMARY)
 left_motor_a = Motor(Ports.PORT2, GearSetting.RATIO_18_1, False)
 left_motor_b = Motor(Ports.PORT3, GearSetting.RATIO_18_1, False)
@@ -151,20 +165,17 @@ def main():
         # Get the joystick values
         left_joystick_x = controller.axis3.position()
         left_joystick_y = controller.axis4.position()
-        right_joystick_x = controller.axis1.position()
 
         # Create a vector from the left joystick values
-        left_vector = Vector2D(left_joystick_x, left_joystick_y)
+        left_joy_stick_vector = Vector2D(left_joystick_x, left_joystick_y)
 
-        # Normalize the vector to get the direction
-        direction_vector = left_vector.normalize()
-
-        # Calculate the magnitude of the left joystick input
-        magnitude = left_vector.magnitude()
+        # Calculate the magnitude and angle of the joystick vector
+        magnitude = left_joy_stick_vector.magnitude()
+        angle = left_joy_stick_vector.get_angle()
 
         # Drive the robot based on the joystick input
         hybrid_drive.drive(FORWARD, magnitude, PERCENT)
-        hybrid_drive.turn(FORWARD, right_joystick_x, PERCENT)
+        hybrid_drive.turn_to_position(angle, DEGREES, 100, PERCENT, False)
 
 
 if __name__== "__main__":
