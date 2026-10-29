@@ -46,10 +46,10 @@ class HybridDrive:
         self.right_steer_motors.spin(direction, velocity, units)
 
     def turn_for(self, direction, angle, units, velocity, units_v, wait) -> None:
-        if direction == FORWARD:
-            direction = LEFT
-        elif direction == REVERSE:
-            direction = RIGHT
+        if direction == LEFT:
+            direction = FORWARD
+        elif direction == RIGHT:
+            direction = REVERSE
         
         self.left_steer_motors.spin_for(direction, angle, units, velocity, units_v, wait)
         self.right_steer_motors.spin_for(direction, angle, units, velocity, units_v, wait)
@@ -57,8 +57,8 @@ class HybridDrive:
     # Note: Units parameter is unused, add unit conversion later
     def turn_to_position(self, rotation, units, velocity, units_v, wait) -> None:
         # Get the angle rotation of the wheels
-        left_current_angle = left_steer_motors.position() % 360
-        right_current_angle = right_steer_motors.position() % 360
+        left_current_angle = self.left_steer_motors.position() % 360
+        right_current_angle = self.right_steer_motors.position() % 360
 
         # Calculate raw difference to target
         left_error = rotation - left_current_angle
@@ -67,17 +67,28 @@ class HybridDrive:
         left_error = (left_error + 180) % 360 - 180
         right_error = (right_error  + 180) % 360 - 180
 
-        left_steer_motors.spin_to_position(left_steer_motors.position() + left_error, velocity, units_v, wait)
-        right_steer_motors.spin_to_position(right_steer_motors.position() + right_error, velocity, units_v, wait)
+        self.left_steer_motors.spin_to_position(self.left_steer_motors.position() + left_error, velocity, units_v, wait)
+        self.right_steer_motors.spin_to_position(self.right_steer_motors.position() + right_error, velocity, units_v, wait)
 
-    # Note: Implement heading control through Ackermann steering geometry. This will require some math to calculate the correct wheel angles based on the desired heading and the current position of the robot.
-    def turn_heading(self, heading, velocity, units) -> None:
+    # Note: Using skid steering instead of ackerman steering for now, implement ackerman steering (or different form of steering) later if possible.
+    def turn_heading(self, direction, velocity, units) -> None:
+        if direction == LEFT:
+            direction = FORWARD
+        elif direction == RIGHT:
+            direction = REVERSE
+
+        # Lock steering motors to straight ahead to set up skid steering
+        self.left_steer_motors.spin_to_position(0, DEGREES, 100, PERCENT, False)
+        self.right_steer_motors.spin_to_position(0, DEGREES, 100, PERCENT, False)
+
+        self.left_drive_motors.spin(direction, velocity, units)
+        self.right_drive_motors.spin(REVERSE if direction == FORWARD else FORWARD, velocity, units)
+
+    #TODO: Implement turn_heading_for and turn_heading_to_position using skid steering (Will probably need to use a sensor to measure the heading of the robot)
+    def turn_heading_for(self, angle, units, velocity, units_v, wait) -> None:
         ...
 
-    def turn_heading_for(self, heading, angle, units, velocity, units_v, wait) -> None:
-        ...
-
-    def turn_heading_to_position(self, heading, rotation, units, velocity, units_v, wait) -> None:
+    def turn_heading_to_position(self, rotation, units, velocity, units_v, wait) -> None:
         ...
 
     def stop(self) -> None:
