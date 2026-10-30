@@ -70,7 +70,7 @@ class HybridDrive:
         self.left_steer_motors.spin_to_position(self.left_steer_motors.position() + left_error, velocity, units_v, wait)
         self.right_steer_motors.spin_to_position(self.right_steer_motors.position() + right_error, velocity, units_v, wait)
 
-    # Note: Using skid steering instead of ackerman steering for now, implement ackerman steering (or different form of steering) later if possible.
+    # NOTE: Using skid steering instead of ackerman steering for now, implement ackerman steering (or different form of steering) later if possible.
     def turn_heading(self, direction, velocity, units) -> None:
         if direction == LEFT:
             direction = FORWARD
@@ -85,8 +85,19 @@ class HybridDrive:
         self.right_drive_motors.spin(REVERSE if direction == FORWARD else FORWARD, velocity, units)
 
     #TODO: Implement turn_heading_for and turn_heading_to_position using skid steering (Will probably need to use a sensor to measure the heading of the robot)
-    def turn_heading_for(self, angle, units, velocity, units_v, wait) -> None:
-        ...
+    def turn_heading_for(self, direction, angle, units, velocity, units_v, wait) -> None:
+        if direction == LEFT:
+            direction = FORWARD
+        elif direction == RIGHT:
+            direction = REVERSE
+
+        self.starting_heading = self.sensor.heading(DEGREES)
+
+        self.target_heading = (self.starting_heading + angle) % 360
+
+        tolerence = 1.5
+
+        # TODO: Add turning logic
 
     def turn_heading_to_position(self, rotation, units, velocity, units_v, wait) -> None:
         ...
@@ -117,6 +128,7 @@ class Vector2D:
 
 
 brain=Brain()
+
 
 # TODO: Change port numbers to match actual robot configuration
 controller = Controller(PRIMARY)
