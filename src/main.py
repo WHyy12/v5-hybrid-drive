@@ -31,12 +31,16 @@ class HybridDrive:
 
     # Note: Units parameter is unused, add unit conversion later
     def drive_for(self, direction, distance, units, velocity, units_v, wait) -> None:
+        if direction not in (FORWARD, REVERSE):
+            raise ValueError("direction must be FORWARD or REVERSE")
         revolutions = distance / self.wheel_travel
 
         self.left_drive_motors.spin_for(direction, revolutions, TURNS, velocity, units_v, wait)
         self.right_drive_motors.spin_for(direction, revolutions, TURNS, velocity, units_v, wait)
 
     def turn(self, direction, velocity, units) -> None:
+        if direction not in (LEFT, RIGHT):
+            raise ValueError("direction must be LEFT or RIGHT")
         if direction == LEFT:
             direction = FORWARD
         elif direction == RIGHT:
@@ -72,10 +76,14 @@ class HybridDrive:
 
     # NOTE: Using skid steering instead of ackerman steering for now, implement ackerman steering (or different form of steering) later if possible.
     def turn_heading(self, direction, velocity, units) -> None:
+        if direction not in (LEFT, RIGHT):
+            raise ValueError("direction must be LEFT or RIGHT")
         if direction == LEFT:
-            direction = FORWARD
-        elif direction == RIGHT:
             direction = REVERSE
+        elif direction == RIGHT:
+            direction = FORWARD
+        else:
+            raise ValueError("direction must be LEFT or RIGHT")
 
         # Lock steering motors to straight ahead to set up skid steering
         self.left_steer_motors.spin_to_position(0, DEGREES, 100, PERCENT, False)
@@ -84,30 +92,73 @@ class HybridDrive:
         self.left_drive_motors.spin(direction, velocity, units)
         self.right_drive_motors.spin(REVERSE if direction == FORWARD else FORWARD, velocity, units)
 
-    #TODO: Implement turn_heading_for and turn_heading_to_position using skid steering (Will probably need to use a sensor to measure the heading of the robot)
-    def turn_heading_for(self, direction, angle, units, velocity, units_v, wait) -> None:
-        if direction == LEFT:
-            direction = FORWARD
-        elif direction == RIGHT:
-            direction = REVERSE
+    def turn_heading_for(self, direction, angle, units, velocity, units_v) -> None:
+        if direction not in (LEFT, RIGHT):
+            raise ValueError("direction must be LEFT or RIGHT")
+        if units == TURNS:
+            angle *= 360
+        if angle < 0:
+            raise ValueError("angle must be non-negative")
 
-        self.starting_heading = self.sensor.heading(DEGREES)
+        tolerance = 1.5
+        timeout_ms = 15000
+        started_at = brain.timer.system()
+        turned_angle = 0
 
-        self.target_heading = (self.starting_heading + angle) % 360
+        try:
+            previous_heading = self.sensor.heading(DEGREES)
+            while turned_angle < angle - tolerance:
+                current_heading = self.sensor.heading(DEGREES)
+                heading_delta = (current_heading - previous_heading + 180) % 360 - 180
+                previous_heading = current_heading
 
-        tolerence = 1.5
+                if direction == RIGHT:
+                    turned_angle += heading_delta
+                else:
+                    turned_angle -= heading_delta
 
-        # TODO: Add turning logic
+                if turned_angle >= angle - tolerance:
+                    break
+                if brain.timer.system() - started_at >= timeout_ms:
+                    raise RuntimeError("heading turn timed out")
 
-    def turn_heading_to_position(self, rotation, units, velocity, units_v, wait) -> None:
-        ...
+                remaining_angle = angle - turned_angle
+                speed_scale = max(0.15, min(1, remaining_angle / 30))
+                self.turn_heading(direction, velocity * speed_scale, units_v)
+                Thread.sleep_for(10, MSEC)
+        finally:
+            self.stop()
+
+    def turn_heading_to_position(self, rotation, units, velocity, units_v) -> None:
+        if units == TURNS:
+            rotation *= 360
+        target_heading = rotation % 360
+
+        tolerance = 1.5
+        timeout_ms = 15000
+        started_at = brain.timer.system()
+
+        try:
+            while True:
+                current_heading = self.sensor.heading(DEGREES)
+                error = (target_heading - current_heading + 180) % 360 - 180
+                if abs(error) < tolerance:
+                    break
+                if brain.timer.system() - started_at >= timeout_ms:
+                    raise RuntimeError("heading turn timed out")
+
+                direction = RIGHT if error > 0 else LEFT
+                speed_scale = max(0.15, min(1, abs(error) / 30))
+                self.turn_heading(direction, velocity * speed_scale, units_v)
+                Thread.sleep_for(10, MSEC)
+        finally:
+            self.stop()
 
     def stop(self) -> None:
         self.left_drive_motors.stop()
         self.right_drive_motors.stop()
         self.left_steer_motors.stop()
         self.right_steer_motors.stop()
-
 
 class Vector2D:
     def __init__(self, x: float, y: float):
