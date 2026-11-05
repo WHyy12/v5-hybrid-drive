@@ -238,8 +238,8 @@ def main():
 
     while True:
         # Get the joystick values
-        left_joystick_x = controller.axis3.position()
-        left_joystick_y = controller.axis4.position()
+        left_joystick_x = controller.axis4.position()
+        left_joystick_y = controller.axis3.position()
 
         # Create a vector from the left joystick values
         left_joy_stick_vector = Vector2D(left_joystick_x, left_joystick_y)
