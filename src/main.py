@@ -71,8 +71,8 @@ class HybridDrive:
         left_error = (left_error + 180) % 360 - 180
         right_error = (right_error  + 180) % 360 - 180
 
-        self.left_steer_motors.spin_to_position(self.left_steer_motors.position() + left_error, velocity, units_v, wait)
-        self.right_steer_motors.spin_to_position(self.right_steer_motors.position() + right_error, velocity, units_v, wait)
+        self.left_steer_motors.spin_to_position(self.left_steer_motors.position() + left_error, TURNS, velocity, units_v, wait)
+        self.right_steer_motors.spin_to_position(self.right_steer_motors.position() + right_error, TURNS, velocity, units_v, wait)
 
     # NOTE: Using skid steering instead of ackerman steering for now, implement ackerman steering (or different form of steering) later if possible.
     def turn_heading(self, direction, velocity, units) -> None:
