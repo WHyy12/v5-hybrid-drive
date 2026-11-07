@@ -60,9 +60,11 @@ class HybridDrive:
 
     # Note: Units parameter is unused, add unit conversion later
     def turn_to_position(self, rotation, units, velocity, units_v, wait) -> None:
+        sprocket_ratio = 3
+
         # Get the angle rotation of the wheels
-        left_current_angle = self.left_steer_motors.position() % 360
-        right_current_angle = self.right_steer_motors.position() % 360
+        left_current_angle = self.left_steer_motors.position() / sprocket_ratio % 360
+        right_current_angle = self.right_steer_motors.position() / sprocket_ratio % 360
 
         # Calculate raw difference to target
         left_error = rotation - left_current_angle
@@ -71,8 +73,20 @@ class HybridDrive:
         left_error = (left_error + 180) % 360 - 180
         right_error = (right_error  + 180) % 360 - 180
 
-        self.left_steer_motors.spin_to_position(self.left_steer_motors.position() + left_error, DEGREES, velocity, units_v, wait)
-        self.right_steer_motors.spin_to_position(self.right_steer_motors.position() + right_error, DEGREES, velocity, units_v, wait)
+        if abs(left_error) > 1.5:
+            self.left_steer_motors.spin_to_position(self.left_steer_motors.position() + left_error * sprocket_ratio, DEGREES, velocity, units_v, wait)
+        else:
+            self.left_steer_motors.stop(HOLD) # Hold position if already close enough
+
+        if abs(right_error) > 1.5:
+            self.right_steer_motors.spin_to_position(self.right_steer_motors.position() + right_error * sprocket_ratio, DEGREES, velocity, units_v, wait)
+        else:
+            self.right_steer_motors.stop(HOLD)
+
+        print(str(self.left_steer_motors.position()) + ", " + str(self.left_steer_motors.position() + left_error * sprocket_ratio))
+
+        self.left_steer_motors.spin_to_position(self.left_steer_motors.position() + left_error * sprocket_ratio, DEGREES, velocity, units_v, wait)
+        self.right_steer_motors.spin_to_position(self.right_steer_motors.position() + right_error * sprocket_ratio, DEGREES, velocity, units_v, wait)
 
     # NOTE: Using skid steering instead of ackerman steering for now, implement ackerman steering (or different form of steering) later if possible.
     def turn_heading(self, direction, velocity, units) -> None:
@@ -198,9 +212,6 @@ hybrid_drive = HybridDrive(left_drive_motors, right_drive_motors, left_steer_mot
 ai_vision_drive = AiVision(Ports.PORT8)
 
 
-wait(30, MSEC)
-
-
 # Make random actually random
 def initializeRandomSeed():
     wait(100, MSEC)
@@ -248,9 +259,17 @@ def main():
         magnitude = left_joy_stick_vector.magnitude()
         angle = left_joy_stick_vector.get_angle()
 
+        # If joystick is in deadzone, skip
+        if abs(left_joy_stick_vector.x) < 5 and abs(left_joy_stick_vector.y) < 5:
+            hybrid_drive.drive(FORWARD, 0, PERCENT)
+            wait(20, MSEC)
+            continue
+
         # Drive the robot based on the joystick input
         hybrid_drive.drive(FORWARD, magnitude, PERCENT)
         hybrid_drive.turn_to_position(angle, DEGREES, 100, PERCENT, False)
+
+        wait(20, MSEC)
 
 
 if __name__== "__main__":
