@@ -14,11 +14,11 @@ import math
 
 
 class HybridDrive:
-    def __init__(self, left_drive_motors: MotorGroup, right_drive_motors: MotorGroup, left_steer_motors: MotorGroup, right_steer_motors: MotorGroup, sensor: Inertial, wheel_travel: vexnumber, track_width: vexnumber, wheel_base: vexnumber, units: vexEnum):
+    def __init__(self, left_drive_motors: MotorGroup, right_drive_motors: MotorGroup, left_steer_motor: Motor, right_steer_motor: Motor, sensor: Inertial, wheel_travel: vexnumber, track_width: vexnumber, wheel_base: vexnumber, units: vexEnum):
         self.left_drive_motors = left_drive_motors
         self.right_drive_motors = right_drive_motors
-        self.left_steer_motors = left_steer_motors
-        self.right_steer_motors = right_steer_motors
+        self.left_steer_motor = left_steer_motor
+        self.right_steer_motor = right_steer_motor
         self.sensor = sensor
         self.wheel_travel = wheel_travel
         self.track_width = track_width
@@ -46,8 +46,8 @@ class HybridDrive:
         elif direction == RIGHT:
             direction = REVERSE
         
-        self.left_steer_motors.spin(direction, velocity, units)
-        self.right_steer_motors.spin(direction, velocity, units)
+        self.left_steer_motor.spin(direction, velocity, units)
+        self.right_steer_motor.spin(direction, velocity, units)
 
     def turn_for(self, direction, angle, units, velocity, units_v, wait) -> None:
         if direction == LEFT:
@@ -55,16 +55,16 @@ class HybridDrive:
         elif direction == RIGHT:
             direction = REVERSE
         
-        self.left_steer_motors.spin_for(direction, angle, units, velocity, units_v, wait)
-        self.right_steer_motors.spin_for(direction, angle, units, velocity, units_v, wait)
+        self.left_steer_motor.spin_for(direction, angle, units, velocity, units_v, wait)
+        self.right_steer_motor.spin_for(direction, angle, units, velocity, units_v, wait)
 
     # Note: Units parameter is unused, add unit conversion later
     def turn_to_position(self, rotation, units, velocity, units_v, wait) -> None:
         sprocket_ratio = 3
 
         # Get the angle rotation of the wheels
-        left_current_angle = self.left_steer_motors.position() / sprocket_ratio % 360
-        right_current_angle = self.right_steer_motors.position() / sprocket_ratio % 360
+        left_current_angle = self.left_steer_motor.position() / sprocket_ratio % 360
+        right_current_angle = self.right_steer_motor.position() / sprocket_ratio % 360
 
         # Calculate raw difference to target
         left_error = rotation - left_current_angle
@@ -73,20 +73,25 @@ class HybridDrive:
         left_error = (left_error + 180) % 360 - 180
         right_error = (right_error  + 180) % 360 - 180
 
+        # Proportional control factor - Determines how strongly to correct
+        kp = 0.35
+
+        left_voltage = left_error * kp
+        right_voltage = right_error * kp
+
+        print(str(self.left_steer_motor.position()) + ", " + str(self.left_steer_motor.position() + left_error * sprocket_ratio))
+
         if abs(left_error) > 1.5:
-            self.left_steer_motors.spin_to_position(self.left_steer_motors.position() + left_error * sprocket_ratio, DEGREES, velocity, units_v, wait)
+            left_voltage = max(min(left_voltage, 12.0), -12.0)  # Clamp voltage to maximum allowed range
+            self.left_steer_motor.spin(FORWARD, left_voltage, VOLT)
         else:
-            self.left_steer_motors.stop(HOLD) # Hold position if already close enough
+            self.left_steer_motor.stop(HOLD)
 
         if abs(right_error) > 1.5:
-            self.right_steer_motors.spin_to_position(self.right_steer_motors.position() + right_error * sprocket_ratio, DEGREES, velocity, units_v, wait)
+            right_voltage = max(min(right_voltage, 12.0), -12.0)
+            self.right_steer_motor.spin(FORWARD, right_voltage, VOLT)
         else:
-            self.right_steer_motors.stop(HOLD)
-
-        print(str(self.left_steer_motors.position()) + ", " + str(self.left_steer_motors.position() + left_error * sprocket_ratio))
-
-        self.left_steer_motors.spin_to_position(self.left_steer_motors.position() + left_error * sprocket_ratio, DEGREES, velocity, units_v, wait)
-        self.right_steer_motors.spin_to_position(self.right_steer_motors.position() + right_error * sprocket_ratio, DEGREES, velocity, units_v, wait)
+            self.right_steer_motor.stop(HOLD)
 
     # NOTE: Using skid steering instead of ackerman steering for now, implement ackerman steering (or different form of steering) later if possible.
     def turn_heading(self, direction, velocity, units) -> None:
@@ -100,8 +105,8 @@ class HybridDrive:
             raise ValueError("direction must be LEFT or RIGHT")
 
         # Lock steering motors to straight ahead to set up skid steering
-        self.left_steer_motors.spin_to_position(0, DEGREES, 100, PERCENT, False)
-        self.right_steer_motors.spin_to_position(0, DEGREES, 100, PERCENT, False)
+        self.left_steer_motor.spin_to_position(0, DEGREES, 100, PERCENT, False)
+        self.right_steer_motor.spin_to_position(0, DEGREES, 100, PERCENT, False)
 
         self.left_drive_motors.spin(direction, velocity, units)
         self.right_drive_motors.spin(REVERSE if direction == FORWARD else FORWARD, velocity, units)
@@ -171,8 +176,8 @@ class HybridDrive:
     def stop(self) -> None:
         self.left_drive_motors.stop()
         self.right_drive_motors.stop()
-        self.left_steer_motors.stop()
-        self.right_steer_motors.stop()
+        self.left_steer_motor.stop()
+        self.right_steer_motor.stop()
 
 class Vector2D:
     def __init__(self, x: float, y: float):
@@ -204,11 +209,9 @@ right_motor_b = Motor(Ports.PORT11, GearSetting.RATIO_18_1, True)
 left_steer_motor = Motor(Ports.PORT9, GearSetting.RATIO_18_1, False)
 right_steer_motor = Motor(Ports.PORT19, GearSetting.RATIO_18_1, True)
 left_drive_motors = MotorGroup(left_motor_a, left_motor_b)
-right_drive_motors = MotorGroup(right_motor_a, right_motor_b)
-left_steer_motors = MotorGroup(left_steer_motor)
-right_steer_motors = MotorGroup(right_steer_motor)  
+right_drive_motors = MotorGroup(right_motor_a, right_motor_b) 
 inertial = Inertial(Ports.PORT1)
-hybrid_drive = HybridDrive(left_drive_motors, right_drive_motors, left_steer_motors, right_steer_motors, inertial, 219.44, 320, 40, MM)
+hybrid_drive = HybridDrive(left_drive_motors, right_drive_motors, left_steer_motor, right_steer_motor, inertial, 219.44, 320, 40, MM)
 ai_vision_drive = AiVision(Ports.PORT8)
 
 
@@ -259,9 +262,18 @@ def main():
         magnitude = left_joy_stick_vector.magnitude()
         angle = left_joy_stick_vector.get_angle()
 
+        brain.screen.set_cursor(1, 0)
+        brain.screen.print("Angle: " + str(angle))
+        brain.screen.next_row()
+        brain.screen.print("Mag: " + str(magnitude))
+        brain.screen.next_row()
+        brain.screen.print("X: " + str(left_joy_stick_vector.x))
+        brain.screen.next_row()
+        brain.screen.print("Y: " + str(left_joy_stick_vector.y))
+
         # If joystick is in deadzone, skip
         if abs(left_joy_stick_vector.x) < 5 and abs(left_joy_stick_vector.y) < 5:
-            hybrid_drive.drive(FORWARD, 0, PERCENT)
+            hybrid_drive.stop()
             wait(20, MSEC)
             continue
 
