@@ -105,8 +105,8 @@ class HybridDrive:
             raise ValueError("direction must be LEFT or RIGHT")
 
         # Lock steering motors to straight ahead to set up skid steering
-        self.left_steer_motor.spin_to_position(0, DEGREES, 100, PERCENT, False)
-        self.right_steer_motor.spin_to_position(0, DEGREES, 100, PERCENT, False)
+        #self.left_steer_motor.spin_to_position(0, DEGREES, 100, PERCENT, False)
+        #self.right_steer_motor.spin_to_position(0, DEGREES, 100, PERCENT, False)
 
         self.left_drive_motors.spin(direction, velocity, units)
         self.right_drive_motors.spin(REVERSE if direction == FORWARD else FORWARD, velocity, units)
@@ -254,18 +254,24 @@ def main():
         # Get the joystick values
         left_joystick_x = controller.axis4.position()
         left_joystick_y = controller.axis3.position()
+        right_joystick_x = controller.axis1.position()
+        right_joystick_y = controller.axis2.position()
 
-        # Create a vector from the left joystick values
+        # Create a vector from the joystick values
         left_joy_stick_vector = Vector2D(left_joystick_x, left_joystick_y)
+        right_joy_stick_vector = Vector2D(right_joystick_x, right_joystick_y)
 
         # Calculate the magnitude and angle of the joystick vector
-        magnitude = left_joy_stick_vector.magnitude()
-        angle = left_joy_stick_vector.get_angle()
+        left_magnitude = left_joy_stick_vector.magnitude()
+        left_angle = left_joy_stick_vector.get_angle()
+
+        right_magnitude = right_joy_stick_vector.magnitude()
+        right_angle = right_joy_stick_vector.get_angle()
 
         brain.screen.set_cursor(1, 0)
-        brain.screen.print("Angle: " + str(angle))
+        brain.screen.print("Angle: " + str(left_angle))
         brain.screen.next_row()
-        brain.screen.print("Mag: " + str(magnitude))
+        brain.screen.print("Mag: " + str(left_magnitude))
         brain.screen.next_row()
         brain.screen.print("X: " + str(left_joy_stick_vector.x))
         brain.screen.next_row()
@@ -278,8 +284,9 @@ def main():
             continue
 
         # Drive the robot based on the joystick input
-        hybrid_drive.drive(FORWARD, magnitude / 3, PERCENT)
-        hybrid_drive.turn_to_position(angle, DEGREES, 100, PERCENT, False)
+        hybrid_drive.drive(FORWARD, left_magnitude / 3, PERCENT)
+        hybrid_drive.turn_to_position(left_angle, DEGREES, 100, PERCENT, False)
+        hybrid_drive.turn_heading(LEFT if right_angle < 180 else RIGHT, right_magnitude, PERCENT)
 
         wait(20, MSEC)
 
