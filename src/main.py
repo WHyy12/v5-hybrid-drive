@@ -174,10 +174,10 @@ class HybridDrive:
             self.stop()
 
     def stop(self) -> None:
-        self.left_drive_motors.stop()
-        self.right_drive_motors.stop()
-        self.left_steer_motor.stop()
-        self.right_steer_motor.stop()
+        self.left_drive_motors.stop(BRAKE)
+        self.right_drive_motors.stop(BRAKE)
+        self.left_steer_motor.stop(BRAKE)
+        self.right_steer_motor.stop(BRAKE)
 
 class Vector2D:
     def __init__(self, x: float, y: float):
@@ -204,9 +204,9 @@ brain=Brain()
 controller = Controller(PRIMARY)
 left_motor_a = Motor(Ports.PORT10, GearSetting.RATIO_18_1, False)
 left_motor_b = Motor(Ports.PORT1, GearSetting.RATIO_18_1, False)
-right_motor_a = Motor(Ports.PORT20, GearSetting.RATIO_18_1, True)
-right_motor_b = Motor(Ports.PORT11, GearSetting.RATIO_18_1, True)
-left_steer_motor = Motor(Ports.PORT9, GearSetting.RATIO_18_1, False)
+right_motor_a = Motor(Ports.PORT20, GearSetting.RATIO_18_1, False)
+right_motor_b = Motor(Ports.PORT11, GearSetting.RATIO_18_1, False)
+left_steer_motor = Motor(Ports.PORT9, GearSetting.RATIO_18_1, True)
 right_steer_motor = Motor(Ports.PORT19, GearSetting.RATIO_18_1, True)
 left_drive_motors = MotorGroup(left_motor_a, left_motor_b)
 right_drive_motors = MotorGroup(right_motor_a, right_motor_b) 
@@ -278,7 +278,7 @@ def main():
             continue
 
         # Drive the robot based on the joystick input
-        hybrid_drive.drive(FORWARD, magnitude, PERCENT)
+        hybrid_drive.drive(FORWARD, magnitude / 3, PERCENT)
         hybrid_drive.turn_to_position(angle, DEGREES, 100, PERCENT, False)
 
         wait(20, MSEC)
