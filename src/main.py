@@ -13,13 +13,21 @@ import urandom
 import math
 
 
+class FourBar:
+    def __init__(self, motors: MotorGroup, gear_ratio: vexnumber):
+        self.motors = motors
+        self.gear_ratio = gear_ratio
+
+    def move(self, direction, velocity, units):
+        self.motors.spin(direction, velocity / self.gear_ratio, units)
+
+
 class HybridDrive:
-    def __init__(self, left_drive_motors: MotorGroup, right_drive_motors: MotorGroup, left_steer_motor: Motor, right_steer_motor: Motor, sensor: Inertial, wheel_travel: vexnumber, track_width: vexnumber, wheel_base: vexnumber, units: vexEnum):
+    def __init__(self, left_drive_motors: MotorGroup, right_drive_motors: MotorGroup, left_steer_motor: Motor, right_steer_motor: Motor, wheel_travel: vexnumber, track_width: vexnumber, wheel_base: vexnumber, units: vexEnum):
         self.left_drive_motors = left_drive_motors
         self.right_drive_motors = right_drive_motors
         self.left_steer_motor = left_steer_motor
         self.right_steer_motor = right_steer_motor
-        self.sensor = sensor
         self.wheel_travel = wheel_travel
         self.track_width = track_width
         self.wheel_base = wheel_base
@@ -79,8 +87,6 @@ class HybridDrive:
         left_voltage = left_error * kp
         right_voltage = right_error * kp
 
-        print(str(self.left_steer_motor.position()) + ", " + str(self.left_steer_motor.position() + left_error * sprocket_ratio))
-
         if abs(left_error) > 1.5:
             left_voltage = max(min(left_voltage, 12.0), -12.0)  # Clamp voltage to maximum allowed range
             self.left_steer_motor.spin(FORWARD, left_voltage, VOLT)
@@ -110,69 +116,7 @@ class HybridDrive:
 
         self.left_drive_motors.spin(direction, velocity, units)
         self.right_drive_motors.spin(REVERSE if direction == FORWARD else FORWARD, velocity, units)
-
-    def turn_heading_for(self, direction, angle, units, velocity, units_v) -> None:
-        if direction not in (LEFT, RIGHT):
-            raise ValueError("direction must be LEFT or RIGHT")
-        if units == TURNS:
-            angle *= 360
-        if angle < 0:
-            raise ValueError("angle must be non-negative")
-
-        tolerance = 1.5
-        timeout_ms = 15000
-        started_at = brain.timer.system()
-        turned_angle = 0
-
-        try:
-            previous_heading = self.sensor.heading(DEGREES)
-            while turned_angle < angle - tolerance:
-                current_heading = self.sensor.heading(DEGREES)
-                heading_delta = (current_heading - previous_heading + 180) % 360 - 180
-                previous_heading = current_heading
-
-                if direction == RIGHT:
-                    turned_angle += heading_delta
-                else:
-                    turned_angle -= heading_delta
-
-                if turned_angle >= angle - tolerance:
-                    break
-                if brain.timer.system() - started_at >= timeout_ms:
-                    raise RuntimeError("heading turn timed out")
-
-                remaining_angle = angle - turned_angle
-                speed_scale = max(0.15, min(1, remaining_angle / 30))
-                self.turn_heading(direction, velocity * speed_scale, units_v)
-                Thread.sleep_for(10, MSEC)
-        finally:
-            self.stop()
-
-    def turn_heading_to_position(self, rotation, units, velocity, units_v) -> None:
-        if units == TURNS:
-            rotation *= 360
-        target_heading = rotation % 360
-
-        tolerance = 1.5
-        timeout_ms = 15000
-        started_at = brain.timer.system()
-
-        try:
-            while True:
-                current_heading = self.sensor.heading(DEGREES)
-                error = (target_heading - current_heading + 180) % 360 - 180
-                if abs(error) < tolerance:
-                    break
-                if brain.timer.system() - started_at >= timeout_ms:
-                    raise RuntimeError("heading turn timed out")
-
-                direction = RIGHT if error > 0 else LEFT
-                speed_scale = max(0.15, min(1, abs(error) / 30))
-                self.turn_heading(direction, velocity * speed_scale, units_v)
-                Thread.sleep_for(10, MSEC)
-        finally:
-            self.stop()
-
+  
     def stop(self) -> None:
         self.left_drive_motors.stop(BRAKE)
         self.right_drive_motors.stop(BRAKE)
@@ -210,9 +154,7 @@ left_steer_motor = Motor(Ports.PORT9, GearSetting.RATIO_18_1, True)
 right_steer_motor = Motor(Ports.PORT19, GearSetting.RATIO_18_1, True)
 left_drive_motors = MotorGroup(left_motor_a, left_motor_b)
 right_drive_motors = MotorGroup(right_motor_a, right_motor_b) 
-inertial = Inertial(Ports.PORT1)
-hybrid_drive = HybridDrive(left_drive_motors, right_drive_motors, left_steer_motor, right_steer_motor, inertial, 219.44, 320, 40, MM)
-ai_vision_drive = AiVision(Ports.PORT8)
+hybrid_drive = HybridDrive(left_drive_motors, right_drive_motors, left_steer_motor, right_steer_motor, 219.44, 320, 40, MM)
 
 
 # Make random actually random
@@ -239,14 +181,6 @@ def main():
     # Clear the console to make sure we don't have the REPL in the console
     print("\033[2J")
 
-    # Calibrate Drivetrain
-    sleep(200, MSEC)
-    brain.screen.print("Calibrating")
-    brain.screen.next_row()
-    brain.screen.print("Inertial")
-    inertial.calibrate()
-    while inertial.is_calibrating():
-        sleep(25, MSEC)
     brain.screen.clear_screen()
     brain.screen.set_cursor(1, 1)
 
