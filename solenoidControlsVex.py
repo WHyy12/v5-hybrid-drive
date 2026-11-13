@@ -38,7 +38,14 @@ print("\033[2J")
 
 #endregion VEXcode Generated Robot Configuration
 #L1 errects the cylinder, and L2 retracts it
-if controller_1.buttonL1.pressing():
-    solenoid.set(True)
-if controller_1.buttonL2.pressing():
-    solenoid.set(False)
+solenoid.set(False)
+brain.screen.print("Start")
+while True:
+    if controller_1.buttonL1.pressing():
+        solenoid.set(True)
+        brain.screen.print("true")
+    if controller_1.buttonL2.pressing():
+        solenoid.set(False)
+        brain.screen.print("false")
+    if controller_1.buttonB.pressing():
+        brain.screen.print("Test Input")
