@@ -111,8 +111,8 @@ class HybridDrive:
             raise ValueError("direction must be LEFT or RIGHT")
 
         # Lock steering motors to straight ahead to set up skid steering
-        #self.left_steer_motor.spin_to_position(0, DEGREES, 100, PERCENT, False)
-        #self.right_steer_motor.spin_to_position(0, DEGREES, 100, PERCENT, False)
+        self.left_steer_motor.spin_to_position(0, DEGREES, 100, PERCENT, False)
+        self.right_steer_motor.spin_to_position(0, DEGREES, 100, PERCENT, False)
 
         self.left_drive_motors.spin(direction, velocity, units)
         self.right_drive_motors.spin(REVERSE if direction == FORWARD else FORWARD, velocity, units)
@@ -139,6 +139,22 @@ class Vector2D:
 
     def get_angle(self) -> float:
         return math.degrees(math.atan2(self.x, self.y)) % 360
+
+    def get_direction(self) -> tuple:
+        side = None
+        facing = None
+
+        if self.get_angle() <= 0 and self.get_angle() >= 180:
+            side = RIGHT
+        else:
+            side = LEFT
+
+        if self.get_angle() <= 270 or self.get_angle() >= 90:
+            facing = FORWARD
+        else:
+            facing = REVERSE
+        
+        return side, facing
 
 
 brain=Brain()
@@ -168,11 +184,25 @@ def initializeRandomSeed():
 initializeRandomSeed()
 
 
-def play_vexcode_sound(sound_name):
-    # Helper to make playing sounds from the V5 in VEXcode easier and
-    # keeps the code cleaner by making it clear what is happening.
-    print("VEXPlaySound:" + sound_name)
-    wait(5, MSEC)
+def check_deadzone(vec: Vector2D):
+    return abs(vec.x) < 5 and abs(vec.y) < 5
+
+def drive_and_steer(vec: Vector2D):
+    if check_deadzone(vec):
+        hybrid_drive.stop()
+        return
+
+    hybrid_drive.drive(FORWARD, vec.magnitude() / 3, PERCENT)
+    hybrid_drive.turn_to_position(vec.get_angle(), DEGREES, 100, PERCENT, False)
+
+def heading(vec: Vector2D):
+    if check_deadzone(vec):
+        hybrid_drive.stop()
+        return
+
+    side, _ = vec.get_direction()
+
+    hybrid_drive.turn_heading(side, vec.magnitude(), PERCENT)
 
 
 def main():
@@ -211,16 +241,8 @@ def main():
         brain.screen.next_row()
         brain.screen.print("Y: " + str(left_joy_stick_vector.y))
 
-        # If joystick is in deadzone, skip
-        if abs(left_joy_stick_vector.x) < 5 and abs(left_joy_stick_vector.y) < 5:
-            hybrid_drive.stop()
-            wait(20, MSEC)
-            continue
-
-        # Drive the robot based on the joystick input
-        hybrid_drive.drive(FORWARD, left_magnitude / 3, PERCENT)
-        hybrid_drive.turn_to_position(left_angle, DEGREES, 100, PERCENT, False)
-        hybrid_drive.turn_heading(LEFT if right_angle < 180 else RIGHT, right_magnitude, PERCENT)
+        drive_and_steer(left_joy_stick_vector)
+        heading(right_joy_stick_vector)
 
         wait(20, MSEC)
 
