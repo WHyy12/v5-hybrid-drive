@@ -87,18 +87,19 @@ class HybridDrive:
         left_voltage = left_error * kp
         right_voltage = right_error * kp
 
-        if abs(left_error) > 1.5:
-            left_voltage = max(min(left_voltage, 12.0), -12.0)  # Clamp voltage to maximum allowed range
-            self.left_steer_motor.spin(FORWARD, left_voltage, VOLT)
-        else:
-            self.left_steer_motor.stop(HOLD)
+        while abs(left_error) < 1.5 or abs(right_error) < 1.5:
+            if abs(left_error) > 1.5:
+                left_voltage = max(min(left_voltage, 12.0), -12.0)  # Clamp voltage to maximum allowed range
+                self.left_steer_motor.spin(FORWARD, left_voltage, VOLT)
+            else:
+                self.left_steer_motor.stop(HOLD)
 
-        if abs(right_error) > 1.5:
-            right_voltage = max(min(right_voltage, 12.0), -12.0)
-            self.right_steer_motor.spin(FORWARD, right_voltage, VOLT)
-        else:
-            self.right_steer_motor.stop(HOLD)
-
+            if abs(right_error) > 1.5:
+                right_voltage = max(min(right_voltage, 12.0), -12.0)
+                self.right_steer_motor.spin(FORWARD, right_voltage, VOLT)
+            else:
+                self.right_steer_motor.stop(HOLD)
+                
     # NOTE: Using skid steering instead of ackerman steering for now, implement ackerman steering (or different form of steering) later if possible.
     def turn_heading(self, direction, velocity, units) -> None:
         if direction not in (LEFT, RIGHT):
