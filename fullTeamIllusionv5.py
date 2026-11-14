@@ -87,16 +87,20 @@ class HybridDrive:
         left_voltage = left_error * kp
         right_voltage = right_error * kp
 
-        if abs(left_error) > 1.5:
-            left_voltage = max(min(left_voltage, 12.0), -12.0)  # Clamp voltage to maximum allowed range
-            self.left_steer_motor.spin(FORWARD, left_voltage, VOLT)
-        else:
-            self.left_steer_motor.stop(HOLD)
+        while not (abs(left_error) > 1.5 or abs(right_error) > 1.5):
+            if abs(left_error) > 1.5:
+                left_voltage = max(min(left_voltage, 12.0), -12.0)  # Clamp voltage to maximum allowed range
+                self.left_steer_motor.spin(FORWARD, left_voltage, VOLT)
+            else:
+                self.left_steer_motor.stop(HOLD)
 
-        if abs(right_error) > 1.5:
-            right_voltage = max(min(right_voltage, 12.0), -12.0)
-            self.right_steer_motor.spin(FORWARD, right_voltage, VOLT)
-        else:
+            if abs(right_error) > 1.5:
+                right_voltage = max(min(right_voltage, 12.0), -12.0)
+                self.right_steer_motor.spin(FORWARD, right_voltage, VOLT)
+            else:
+                self.right_steer_motor.stop(HOLD)
+
+            self.left_steer_motor.stop(HOLD)
             self.right_steer_motor.stop(HOLD)
 
     # NOTE: Using skid steering instead of ackerman steering for now, implement ackerman steering (or different form of steering) later if possible.
@@ -157,104 +161,7 @@ class Vector2D:
         return side, facing
 
 
-brain=Brain()
-
-# Robot configuration code
-controller_1 = Controller(PRIMARY)
-four_bar_motor_group_motor_a = Motor(Ports.PORT1, GearSetting.RATIO_18_1, False)
-four_bar_motor_group_motor_b = Motor(Ports.PORT2, GearSetting.RATIO_18_1, False)
-four_bar_motor_group = MotorGroup(four_bar_motor_group_motor_a, four_bar_motor_group_motor_b)
-
-
-# wait for rotation sensor to fully initialize
-wait(30, MSEC)
-
-
-# Make random actually random
-def initializeRandomSeed():
-    wait(100, MSEC)
-    random = brain.battery.voltage(MV) + brain.battery.current(CurrentUnits.AMP) * 100 + brain.timer.system_high_res()
-    urandom.seed(int(random))
-      
-# Set random seed 
-initializeRandomSeed()
-
-
-def play_vexcode_sound(sound_name):
-    # Helper to make playing sounds from the V5 in VEXcode easier and
-    # keeps the code cleaner by making it clear what is happening.
-    print("VEXPlaySound:" + sound_name)
-    wait(5, MSEC)
-
-# add a small delay to make sure we don't print in the middle of the REPL header
-wait(200, MSEC)
-# clear the console to make sure we don't have the REPL in the console
-print("\033[2J")
-
-# Robot configuration code
-solenoid = DigitalOut(brain.three_wire_port.a)
-controller_1 = Controller(PRIMARY)
-
-
-# wait for rotation sensor to fully initialize
-wait(30, MSEC)
-
-
-# Make random actually random
-def initializeRandomSeed():
-    wait(100, MSEC)
-    random = brain.battery.voltage(MV) + brain.battery.current(CurrentUnits.AMP) * 100 + brain.timer.system_high_res()
-    urandom.seed(int(random))
-      
-# Set random seed 
-initializeRandomSeed()
-
-
-def play_vexcode_sound(sound_name):
-    # Helper to make playing sounds from the V5 in VEXcode easier and
-    # keeps the code cleaner by making it clear what is happening.
-    print("VEXPlaySound:" + sound_name)
-    wait(5, MSEC)
-
-# add a small delay to make sure we don't print in the middle of the REPL header
-wait(200, MSEC)
-# clear the console to make sure we don't have the REPL in the console
-print("\033[2J")
-
-
-# define variables used for controlling motors based on controller inputs
-controller_1_up_down_buttons_control_motors_stopped = True
-
-# define a task that will handle monitoring inputs from controller_1
-def rc_auto_loop_function_controller_1():
-    global controller_1_up_down_buttons_control_motors_stopped, remote_control_code_enabled
-    # process the controller input every 20 milliseconds
-    # update the motors based on the input values
-    while True:
-        if remote_control_code_enabled:
-            # check the buttonUp/buttonDown status
-            # to control four_bar_motor_group
-            if controller_1.buttonUp.pressing():
-                four_bar_motor_group.spin(FORWARD)
-                controller_1_up_down_buttons_control_motors_stopped = False
-            elif controller_1.buttonDown.pressing():
-                four_bar_motor_group.spin(REVERSE)
-                controller_1_up_down_buttons_control_motors_stopped = False
-            elif not controller_1_up_down_buttons_control_motors_stopped:
-                four_bar_motor_group.stop()
-                # set the toggle so that we don't constantly tell the motor to stop when
-                # the buttons are released
-                controller_1_up_down_buttons_control_motors_stopped = True
-        # wait before repeating the process
-        wait(20, MSEC)
-
-# define variable for remote controller enable/disable
-remote_control_code_enabled = True
-
-rc_auto_loop_thread_controller_1 = Thread(rc_auto_loop_function_controller_1)
-
-
-# TODO: Change port numbers to match actual robot configuration
+brain = Brain()
 controller = Controller(PRIMARY)
 left_motor_a = Motor(Ports.PORT10, GearSetting.RATIO_18_1, False)
 left_motor_b = Motor(Ports.PORT1, GearSetting.RATIO_18_1, False)
@@ -264,6 +171,12 @@ left_steer_motor = Motor(Ports.PORT9, GearSetting.RATIO_18_1, True)
 right_steer_motor = Motor(Ports.PORT19, GearSetting.RATIO_18_1, True)
 left_drive_motors = MotorGroup(left_motor_a, left_motor_b)
 right_drive_motors = MotorGroup(right_motor_a, right_motor_b) 
+four_bar_motor_group_motor_a = Motor(Ports.PORT1, GearSetting.RATIO_18_1, False)
+four_bar_motor_group_motor_b = Motor(Ports.PORT2, GearSetting.RATIO_18_1, False)
+four_bar_motor_group = MotorGroup(four_bar_motor_group_motor_a, four_bar_motor_group_motor_b)
+solenoid = DigitalOut(brain.three_wire_port.a)
+
+
 hybrid_drive = HybridDrive(left_drive_motors, right_drive_motors, left_steer_motor, right_steer_motor, 219.44, 320, 40, MM)
 
 
@@ -281,6 +194,7 @@ initializeRandomSeed()
 def check_deadzone(vec: Vector2D):
     return abs(vec.x) < 5 and abs(vec.y) < 5
 
+
 def drive_and_steer(vec: Vector2D):
     if check_deadzone(vec):
         hybrid_drive.stop()
@@ -288,6 +202,7 @@ def drive_and_steer(vec: Vector2D):
 
     hybrid_drive.drive(FORWARD, vec.magnitude() / 3, PERCENT)
     hybrid_drive.turn_to_position(vec.get_angle(), DEGREES, 100, PERCENT, False)
+
 
 def heading(vec: Vector2D):
     if check_deadzone(vec):
@@ -338,31 +253,20 @@ def main():
         drive_and_steer(left_joy_stick_vector)
         heading(right_joy_stick_vector)
 
+        if controller.buttonL1.pressing():
+            solenoid.set(True)
+        elif controller.buttonL2.pressing():
+            solenoid.set(False)
+
+        if controller.buttonR1.pressing():
+            four_bar_motor_group.spin(FORWARD)
+        elif controller.buttonR2.pressing():
+            four_bar_motor_group.spin(REVERSE)
+        else:
+            four_bar_motor_group.stop()
+
         wait(20, MSEC)
 
 
 if __name__== "__main__":
     main()
-
-#Four Bar
-#The motor ports are 1 for the left motor and 2 for the right motor
-print("Console Is Working")
-while True:
-    if controller_1.buttonR1.pressing():
-        four_bar_motor_group.spin(FORWARD)
-    if controller_1.buttonR2.pressing():
-        four_bar_motor_group.spin(REVERSE)
-
-#Solenoids
-#L1 errects the cylinder, and L2 retracts it
-solenoid.set(False)
-brain.screen.print("Start")
-while True:
-    if controller_1.buttonL1.pressing():
-        solenoid.set(True)
-        brain.screen.print("true")
-    if controller_1.buttonL2.pressing():
-        solenoid.set(False)
-        brain.screen.print("false")
-    if controller_1.buttonB.pressing():
-        brain.screen.print("Test Input")
