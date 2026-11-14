@@ -87,35 +87,34 @@ class HybridDrive:
         left_voltage = left_error * kp
         right_voltage = right_error * kp
 
-        if abs(left_error) > 1.5:
-            left_voltage = max(min(left_voltage, 12.0), -12.0)  # Clamp voltage to maximum allowed range
-            self.left_steer_motor.spin(FORWARD, left_voltage, VOLT)
-        else:
-            self.left_steer_motor.stop(HOLD)
+        while abs(left_error) < 1.5 or abs(right_error) < 1.5:
+            if abs(left_error) > 1.5:
+                left_voltage = max(min(left_voltage, 12.0), -12.0)  # Clamp voltage to maximum allowed range
+                self.left_steer_motor.spin(FORWARD, left_voltage, VOLT)
+            else:
+                self.left_steer_motor.stop(HOLD)
 
-        if abs(right_error) > 1.5:
-            right_voltage = max(min(right_voltage, 12.0), -12.0)
-            self.right_steer_motor.spin(FORWARD, right_voltage, VOLT)
-        else:
-            self.right_steer_motor.stop(HOLD)
+            if abs(right_error) > 1.5:
+                right_voltage = max(min(right_voltage, 12.0), -12.0)
+                self.right_steer_motor.spin(FORWARD, right_voltage, VOLT)
+            else:
+                self.right_steer_motor.stop(HOLD)
 
-    # NOTE: Using skid steering instead of ackerman steering for now, implement ackerman steering (or different form of steering) later if possible.
     def turn_heading(self, direction, velocity, units) -> None:
-        if direction not in (LEFT, RIGHT):
-            raise ValueError("direction must be LEFT or RIGHT")
-        if direction == LEFT:
-            direction = REVERSE
-        elif direction == RIGHT:
-            direction = FORWARD
-        else:
-            raise ValueError("direction must be LEFT or RIGHT")
-
         # Lock steering motors to straight ahead to set up skid steering
-        self.left_steer_motor.spin_to_position(0, DEGREES, 100, PERCENT, False)
-        self.right_steer_motor.spin_to_position(0, DEGREES, 100, PERCENT, False)
+        self.turn_to_position(0, DEGREES, 100, PERCENT, False)
 
-        self.left_drive_motors.spin(direction, velocity, units)
-        self.right_drive_motors.spin(REVERSE if direction == FORWARD else FORWARD, velocity, units)
+        slowdown = (abs(velocity) / 100.0)
+        inner_speed = velocity * (1.0 - slowdown)
+        outer_speed = velocity
+
+        if direction == LEFT:
+            left_speed, right_speed = round(inner_speed, 2), round(outer_speed, 2)
+        elif direction == RIGHT:
+            left_speed, right_speed = round(outer_speed, 2), round(inner_speed, 2)
+
+        self.left_drive_motors.spin(FORWARD, left_speed, PERCENT)
+        self.right_drive_motors.spin(FORWARD, right_speed, PERCENT)
   
     def stop(self) -> None:
         self.left_drive_motors.stop(BRAKE)
